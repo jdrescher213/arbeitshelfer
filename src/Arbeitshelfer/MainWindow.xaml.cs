@@ -71,6 +71,7 @@ public partial class MainWindow : Window
         _todoAnsicht = CollectionViewSource.GetDefaultView(_todos);
         _todoAnsicht.Filter = o => _einstellungen.ErledigteEinblenden || o is TodoEintrag { Erledigt: false };
         TodoListe.ItemsSource = _todoAnsicht;
+        Umsortieren.Aktivieren(TodoListe, _todos);
         ErledigteEinblenden.IsChecked = _einstellungen.ErledigteEinblenden;
 
         // LAPS
@@ -88,6 +89,7 @@ public partial class MainWindow : Window
             Speicher.SpeichereEinstellungen(_einstellungen);
         };
         RdpListe.ItemsSource = _rdp;
+        Umsortieren.Aktivieren(RdpListe, _rdp);
         RdpEditor.ItemsSource = _rdp;
         RdpLeer.Visibility = _rdp.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -784,6 +786,18 @@ public partial class MainWindow : Window
     private void TodoBearbeiten_LostFocus(object sender, RoutedEventArgs e)
     {
         if (sender is TextBox feld) TodoUebernehmen(feld);
+    }
+
+    private void TodoGriff_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement griff) Umsortieren.Starten<TodoEintrag>(griff);
+        e.Handled = true;
+    }
+
+    private void RdpGriff_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement griff) Umsortieren.Starten<RdpServer>(griff);
+        e.Handled = true;
     }
 
     private void NotizKlick_Click(object sender, RoutedEventArgs e)

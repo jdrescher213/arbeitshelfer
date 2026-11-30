@@ -187,6 +187,9 @@
                           <Button.FontFamily>Segoe Fluent Icons, Segoe MDL2 Assets</Button.FontFamily>
                         </Button>
                       </StackPanel>
+                      <TextBlock Text="&#xE76F;" FontFamily="{StaticResource Symbole}" FontSize="12" Foreground="#C4CAD0"
+                                 VerticalAlignment="Center" Margin="0,0,4,0" Cursor="SizeAll" Background="Transparent"
+                                 ToolTip="Ziehen zum Verschieben" MouseLeftButtonDown="TodoGriff_MouseLeftButtonDown"/>
                       <CheckBox IsChecked="{Binding Erledigt}" VerticalAlignment="Center" Margin="0,0,6,0"
                                 ToolTip="Erledigt"/>
                       <Grid VerticalAlignment="Center">
@@ -334,16 +337,22 @@
           <ItemsControl x:Name="RdpListe">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Button Style="{StaticResource ListenButton}" Click="RdpVerbinden_Click" Tag="{Binding}">
-                  <Button.ToolTip>
-                    <TextBlock Text="{Binding Host, StringFormat='Remotedesktop zu {0} öffnen'}"/>
-                  </Button.ToolTip>
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource Symbole}" FontSize="13"
-                               VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource TextGedimmt}"/>
-                    <TextBlock Text="{Binding Anzeige}"/>
-                  </StackPanel>
-                </Button>
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" Text="&#xE76F;" FontFamily="{StaticResource Symbole}" FontSize="12"
+                             Foreground="#C4CAD0" VerticalAlignment="Center" Margin="0,0,2,0" Cursor="SizeAll"
+                             Background="Transparent" ToolTip="Ziehen zum Verschieben"
+                             MouseLeftButtonDown="RdpGriff_MouseLeftButtonDown"/>
+                  <Button Style="{StaticResource ListenButton}" Click="RdpVerbinden_Click" Tag="{Binding}">
+                    <Button.ToolTip>
+                      <TextBlock Text="{Binding Host, StringFormat='Remotedesktop zu {0} öffnen'}"/>
+                    </Button.ToolTip>
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource Symbole}" FontSize="13"
+                                 VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource TextGedimmt}"/>
+                      <TextBlock Text="{Binding Anzeige}"/>
+                    </StackPanel>
+                  </Button>
+                </DockPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

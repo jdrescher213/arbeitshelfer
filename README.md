@@ -28,6 +28,7 @@ Leiste aus; die Symbole stehen links:
 
 - Ticketnummer und/oder Betreff eingeben, **Enter** legt den Eintrag an
   (**Umschalt+Enter**: anlegen und Zeit sofort starten).
+- **Verschieben:** am Griff links (⋮) anfassen und hoch/runter ziehen – geht auch bei den RDP-Servern.
 - **Doppelklick** auf den Text: bearbeiten (Enter/Klick daneben speichert, Esc verwirft).
 - **Notiz-Symbol** (📝): mehrzeilige Notiz zum Eintrag auf-/zuklappen. Farbig = Notiz vorhanden;
   beim Überfahren des Textes erscheint sie als Vorschau.
