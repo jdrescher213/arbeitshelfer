@@ -28,6 +28,9 @@ Leiste aus; die Symbole stehen links:
 
 - Ticketnummer und/oder Betreff eingeben, **Enter** legt den Eintrag an
   (**Umschalt+Enter**: anlegen und Zeit sofort starten).
+- **Doppelklick** auf den Text: bearbeiten (Enter/Klick daneben speichert, Esc verwirft).
+- **Notiz-Symbol** (📝): mehrzeilige Notiz zum Eintrag auf-/zuklappen. Farbig = Notiz vorhanden;
+  beim Überfahren des Textes erscheint sie als Vorschau.
 - **▶** startet die Zeit, **⏸** pausiert. Es läuft immer nur eine Uhr; Starten einer anderen pausiert die laufende.
   Während eine Zeit läuft, hat der Knopf einen grünen Punkt.
 - Die **Summe** steht hinter dem Eintrag; ein Klick darauf zeigt die **Einzelbuchungen**.

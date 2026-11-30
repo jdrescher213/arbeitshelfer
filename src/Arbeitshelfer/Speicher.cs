@@ -166,6 +166,35 @@ public sealed class TodoEintrag : Beobachtbar
     private string _text = "";
     private bool _erledigt;
     private bool _buchungenOffen;
+    private string _notiz = "";
+    private bool _bearbeiten;
+    private bool _notizOffen;
+
+    /// <summary>Freie Notiz zum Eintrag (mehrzeilig).</summary>
+    public string Notiz
+    {
+        get => _notiz;
+        set { _notiz = value ?? ""; Melden(); Melden(nameof(HatNotiz)); Melden(nameof(NotizVorschau)); }
+    }
+
+    [JsonIgnore] public bool HatNotiz => !string.IsNullOrWhiteSpace(Notiz);
+    [JsonIgnore] public string? NotizVorschau => HatNotiz ? Notiz.Trim() : null;
+
+    /// <summary>Text wird gerade bearbeitet (nur Anzeige).</summary>
+    [JsonIgnore]
+    public bool Bearbeiten
+    {
+        get => _bearbeiten;
+        set { _bearbeiten = value; Melden(); }
+    }
+
+    /// <summary>Notizfeld aufgeklappt (nur Anzeige).</summary>
+    [JsonIgnore]
+    public bool NotizOffen
+    {
+        get => _notizOffen;
+        set { _notizOffen = value; Melden(); }
+    }
 
     public string Text
     {

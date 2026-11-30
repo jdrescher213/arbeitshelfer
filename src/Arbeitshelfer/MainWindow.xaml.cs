@@ -67,6 +67,7 @@ public partial class MainWindow : Window
         _todos = new ObservableCollection<TodoEintrag>(Speicher.LadeTodos());
         foreach (var t in _todos) t.PropertyChanged += Todo_Geaendert;
         _todos.CollectionChanged += (_, _) => TodosGeaendert();
+        _todoSpeichernTimer.Tick += (_, _) => { _todoSpeichernTimer.Stop(); Speicher.SpeichereTodos(_todos); };
         _todoAnsicht = CollectionViewSource.GetDefaultView(_todos);
         _todoAnsicht.Filter = o => _einstellungen.ErledigteEinblenden || o is TodoEintrag { Erledigt: false };
         TodoListe.ItemsSource = _todoAnsicht;
@@ -262,6 +263,23 @@ public partial class MainWindow : Window
 
     private void Fenster_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // Esc beim Bearbeiten eines ToDos bzw. im Notizfeld: nur das beenden, Leiste bleibt offen.
+        if (e.Key == Key.Escape && Keyboard.FocusedElement is TextBox { DataContext: TodoEintrag t } feld)
+        {
+            if (Equals(feld.Tag, "Bearbeiten"))
+            {
+                feld.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget(); // verwerfen
+                t.Bearbeiten = false;
+                e.Handled = true;
+                return;
+            }
+            if (Equals(feld.Tag, "Notiz"))
+            {
+                t.NotizOffen = false;
+                e.Handled = true;
+                return;
+            }
+        }
         if (e.Key == Key.Escape && _ausgeklappt)
         {
             Einklappen();
@@ -713,6 +731,64 @@ public partial class MainWindow : Window
         {
             Speicher.SpeichereTodos(_todos);
         }
+        else if (e.PropertyName == nameof(TodoEintrag.Notiz))
+        {
+            // Beim Tippen nicht jede Taste einzeln speichern.
+            _todoSpeichernTimer.Stop();
+            _todoSpeichernTimer.Start();
+        }
+    }
+
+    private readonly DispatcherTimer _todoSpeichernTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    private void TodoText_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount != 2 || (sender as FrameworkElement)?.DataContext is not TodoEintrag t) return;
+        t.Bearbeiten = true;
+        e.Handled = true;
+    }
+
+    /// <summary>Eingeblendetes Bearbeitungs-/Notizfeld bekommt sofort den Fokus.</summary>
+    private void FeldSichtbar_Fokus(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not TextBox feld || !feld.IsVisible) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            feld.Focus();
+            Keyboard.Focus(feld);
+            if (Equals(feld.Tag, "Bearbeiten")) feld.SelectAll();
+            else feld.CaretIndex = feld.Text.Length;
+        });
+    }
+
+    private void TodoUebernehmen(TextBox feld)
+    {
+        if (feld.DataContext is not TodoEintrag t || !t.Bearbeiten) return;
+        var binding = feld.GetBindingExpression(TextBox.TextProperty);
+        if (string.IsNullOrWhiteSpace(feld.Text)) binding?.UpdateTarget(); // leerer Text: alten behalten
+        else
+        {
+            feld.Text = feld.Text.Trim();
+            binding?.UpdateSource();
+        }
+        t.Bearbeiten = false;
+    }
+
+    private void TodoBearbeiten_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || sender is not TextBox feld) return;
+        TodoUebernehmen(feld);
+        e.Handled = true;
+    }
+
+    private void TodoBearbeiten_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox feld) TodoUebernehmen(feld);
+    }
+
+    private void NotizKlick_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is TodoEintrag t) t.NotizOffen = !t.NotizOffen;
     }
 
     private void TodosGeaendert(bool speichern = true)

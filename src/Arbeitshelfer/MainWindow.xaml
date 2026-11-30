@@ -146,6 +146,21 @@
                     <DockPanel>
                       <!-- Zeit: Summe (Klick = Einzelbuchungen) und Play/Pause -->
                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Click="NotizKlick_Click" Tag="{Binding}" Width="26" Height="24" Content="&#xE70B;"
+                                FontFamily="{StaticResource Symbole}">
+                          <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource KleinerKnopf}">
+                              <Setter Property="Foreground" Value="#C4CAD0"/>
+                              <Setter Property="ToolTip" Value="Notiz hinzufügen"/>
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding HatNotiz}" Value="True">
+                                  <Setter Property="Foreground" Value="{StaticResource Akzent}"/>
+                                  <Setter Property="ToolTip" Value="Notiz anzeigen"/>
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Button.Style>
+                        </Button>
                         <Button Style="{StaticResource KleinerKnopf}" Click="SummeKlick_Click" Tag="{Binding}"
                                 Visibility="{Binding HatZeit, Converter={StaticResource Sichtbar}}"
                                 ToolTip="Einzelbuchungen anzeigen">
@@ -174,10 +189,19 @@
                       </StackPanel>
                       <CheckBox IsChecked="{Binding Erledigt}" VerticalAlignment="Center" Margin="0,0,6,0"
                                 ToolTip="Erledigt"/>
-                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center">
+                      <Grid VerticalAlignment="Center">
+                      <TextBox Text="{Binding Text, UpdateSourceTrigger=Explicit}" Tag="Bearbeiten" Padding="2,1"
+                               TextWrapping="Wrap" KeyDown="TodoBearbeiten_KeyDown" LostFocus="TodoBearbeiten_LostFocus"
+                               IsVisibleChanged="FeldSichtbar_Fokus"
+                               Visibility="{Binding Bearbeiten, Converter={StaticResource Sichtbar}}"/>
+                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                 ToolTip="{Binding NotizVorschau}" MouseLeftButtonDown="TodoText_MouseLeftButtonDown">
                         <TextBlock.Style>
                           <Style TargetType="TextBlock">
                             <Style.Triggers>
+                              <DataTrigger Binding="{Binding Bearbeiten}" Value="True">
+                                <Setter Property="Visibility" Value="Hidden"/>
+                              </DataTrigger>
                               <DataTrigger Binding="{Binding Erledigt}" Value="True">
                                 <Setter Property="TextDecorations" Value="Strikethrough"/>
                                 <Setter Property="Foreground" Value="{StaticResource TextGedimmt}"/>
@@ -189,7 +213,16 @@
                           </Style>
                         </TextBlock.Style>
                       </TextBlock>
+                      </Grid>
                     </DockPanel>
+
+                    <!-- Notiz -->
+                    <TextBox Margin="24,2,0,4" Padding="4,3" Tag="Notiz"
+                             Text="{Binding Notiz, UpdateSourceTrigger=PropertyChanged}"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" MaxHeight="160"
+                             VerticalScrollBarVisibility="Auto" Background="#FFFDF3" BorderBrush="#E8D9A8"
+                             IsVisibleChanged="FeldSichtbar_Fokus"
+                             Visibility="{Binding NotizOffen, Converter={StaticResource Sichtbar}}"/>
 
                     <!-- Einzelbuchungen -->
                     <Border Margin="24,2,0,4" Padding="6,4" Background="#F0F3F6" CornerRadius="4"
