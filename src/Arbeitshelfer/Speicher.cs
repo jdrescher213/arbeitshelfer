@@ -72,6 +72,24 @@ public sealed class Einstellungen
     /// <summary>Neue Versionen automatisch installieren (wenn eingeklappt und keine Zeit läuft).</summary>
     public bool AutoUpdate { get; set; } = true;
 
+    /// <summary>Bereich „Azubi-Konten“ anzeigen (nur an Arbeitsplätzen mit AD-Rechten).</summary>
+    public bool AzubiAktiv { get; set; }
+
+    /// <summary>Fester Domänencontroller (leer = beim ersten Mal automatisch ermitteln).</summary>
+    public string? AzubiDc { get; set; }
+
+    /// <summary>Kontomuster, durch Semikolon getrennt.</summary>
+    public string AzubiMuster { get; set; } = "azubi*;praktikant*";
+
+    public int AzubiKennwortLaenge { get; set; } = 24;
+
+    public string AzubiMailBetreff { get; set; } = "Dein Zugang: {Konto}";
+
+    public string AzubiMailVorlage { get; set; } =
+        "Hallo {Name},\n\nfür deinen aktuellen Einsatz nutzt du bitte dieses Konto:\n\n" +
+        "Benutzername: {Konto}\nKennwort: {Kennwort}\nGültig bis: {Ablauf}\n\n" +
+        "Bitte das Kennwort nicht weitergeben und diese Mail nach der ersten Anmeldung löschen.\n\nViele Grüße";
+
     /// <summary>RDP-Server (Bereich "Server", Strg+4).</summary>
     public List<RdpServer> RdpServer { get; set; } = new();
 

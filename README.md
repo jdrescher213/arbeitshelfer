@@ -55,6 +55,28 @@ Leiste aus; die Symbole stehen links:
 - Es werden **nur Rechnernamen** gespeichert, nie Kennwörter.
 - Abfrage über `Get-LapsADPassword` (PowerShell-Modul **LAPS**) mit den Rechten des angemeldeten Benutzers.
 
+## Azubi-Konten (optional, Strg+5)
+
+Unter ⚙ Einstellungen einschaltbar – nur an Arbeitsplätzen mit **RSAT (PowerShell-Modul ActiveDirectory)**
+und AD-Rechten auf die Konten. Für den Abteilungswechsel der Azubis:
+
+1. **Abteilungskonto** wählen (alle Konten nach Muster, Standard `azubi*;praktikant*`).
+2. **Azubi** im AD suchen (Name, Enter) – die Mailadresse wird übernommen (änderbar).
+3. **Stopdatum** und Uhrzeit (Standard 23:59, lokale Zeitzone) – das Konto läuft genau dann ab.
+4. **Vorschau**: liest das Konto frisch vom Domänencontroller, zeigt DC, Zeitzone, Status, altes/neues
+   Ablaufdatum, Kennwortlänge. Es wird **nichts geändert**. Jede spätere Eingabeänderung macht die Vorschau ungültig.
+5. **Ausführen …** mit Rückfrage: neues Kennwort (kryptografisch sicher, Standard 24 Zeichen, ohne
+   verwechselbare Zeichen und Tottasten), „Kennwort bei nächster Anmeldung ändern“ aus, Kontoablauf setzen.
+   Jeder Schritt wird einzeln gemeldet (✓/✗); bei Teilerfolg Hinweis zur manuellen Nacharbeit.
+6. Kennwort wird **einmalig angezeigt** (10 Minuten, nie gespeichert) – **Outlook-Mail erstellen** öffnet
+   einen **Entwurf** an den Azubi; gesendet wird nur von Hand. Ohne Outlook: Standard-Mailprogramm ohne Kennwort.
+
+Technik: Alle Abfragen und Änderungen laufen gegen **denselben Domänencontroller** (fest einstellbar oder
+einmal automatisch ermittelt). Das Kennwort wird PowerShell über die **Standardeingabe** übergeben – nicht über
+die Kommandozeile –, landet also weder in der Prozessliste noch im Skriptblock-Protokoll oder einem Transkript.
+Hinweise: Ein deaktiviertes oder gesperrtes Konto wird **nicht** aktiviert/entsperrt (Warnung in der Vorschau).
+Die AD-Kennwortrichtlinie (inkl. Fine-Grained Policies) gilt weiterhin; eine Ablehnung erscheint als ✗ beim Kennwort.
+
 ## Eigene Tastatureingaben
 
 Unter ⚙ Einstellungen → *Eigene Tastatureingaben* beliebig viele anlegen: Name, Symbol

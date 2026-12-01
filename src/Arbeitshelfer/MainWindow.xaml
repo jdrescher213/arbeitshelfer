@@ -102,6 +102,8 @@
                       ToolTip="LAPS-Kennwort (Strg+3)" Click="BtnLaps_Click"/>
               <Button x:Name="BtnRdp" Style="{StaticResource LeistenButton}" Content="&#xE7F4;"
                       ToolTip="RDP-Server (Strg+4)" Click="BtnRdp_Click"/>
+              <Button x:Name="BtnAzubi" Style="{StaticResource LeistenButton}" Content="&#xE7BE;" Visibility="Collapsed"
+                      ToolTip="Azubi-Konten (Strg+5)" Click="BtnAzubi_Click"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Bottom">
               <Button x:Name="BtnEinstellungen" Style="{StaticResource LeistenButton}" Content="&#xE713;"
@@ -363,6 +365,65 @@
                    ToolTip="Servername eingeben · Enter: verbinden · Umschalt+Enter: als Admin-Sitzung"/>
         </StackPanel>
 
+        <!-- ═════════ Bereich: Azubi-Konten ═════════ -->
+        <ScrollViewer x:Name="BereichAzubi" MaxHeight="520" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+        <StackPanel Margin="10">
+          <TextBlock Text="Azubi-Konto zuweisen" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+          <TextBlock Text="Abteilungskonto"/>
+          <DockPanel Margin="0,2,0,8">
+            <Button DockPanel.Dock="Right" Style="{StaticResource KleinerKnopf}" Content="&#xE72C;" FontFamily="{StaticResource Symbole}"
+                    ToolTip="Konten neu aus dem AD laden" Click="AzubiKontenLaden_Click" Margin="4,0,0,0"/>
+            <ComboBox x:Name="AzubiKonto" DisplayMemberPath="Anzeige" SelectionChanged="AzubiEingabe_Geaendert"/>
+          </DockPanel>
+
+          <TextBlock Text="Azubi (Empfänger der Mail) – Name eingeben, Enter sucht"/>
+          <TextBox x:Name="AzubiSuche" Padding="4,3" Margin="0,2,0,2" KeyDown="AzubiSuche_KeyDown"/>
+          <ComboBox x:Name="AzubiPerson" DisplayMemberPath="Anzeige" Margin="0,0,0,4" SelectionChanged="AzubiPerson_SelectionChanged"/>
+          <TextBlock Text="E-Mail-Adresse" FontSize="12" Foreground="{StaticResource TextGedimmt}"/>
+          <TextBox x:Name="AzubiMail" Padding="4,3" Margin="0,2,0,8" TextChanged="AzubiEingabe_Geaendert"/>
+
+          <TextBlock Text="Stopdatum (Konto läuft zu diesem Zeitpunkt ab)"/>
+          <DockPanel Margin="0,2,0,8">
+            <TextBox x:Name="AzubiUhrzeit" DockPanel.Dock="Right" Width="60" Padding="4,3" Margin="4,0,0,0" Text="23:59"
+                     TextChanged="AzubiEingabe_Geaendert" ToolTip="Uhrzeit (HH:mm)"/>
+            <DatePicker x:Name="AzubiDatum" SelectedDateChanged="AzubiEingabe_Geaendert"/>
+          </DockPanel>
+
+          <Button Content="Vorschau" HorizontalAlignment="Left" Padding="12,3" Click="AzubiVorschau_Click"/>
+          <Border x:Name="AzubiVorschauKasten" Visibility="Collapsed" Margin="0,8,0,0" Padding="8,6"
+                  Background="#F6F8FA" BorderBrush="{StaticResource Rand}" BorderThickness="1" CornerRadius="6">
+            <TextBlock x:Name="AzubiVorschauText" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap"/>
+          </Border>
+          <Button x:Name="AzubiAusfuehrenKnopf" Content="Ausführen …" HorizontalAlignment="Left" Padding="12,3" Margin="0,8,0,0"
+                  IsEnabled="False" Click="AzubiAusfuehren_Click"
+                  ToolTip="Kennwort zurücksetzen, Anmelde-Änderung aus, Stopdatum setzen (mit Rückfrage)"/>
+
+          <!-- Ergebnis -->
+          <Border x:Name="AzubiErgebnisKasten" Visibility="Collapsed" Margin="0,8,0,0" Padding="8,6"
+                  Background="#FFF8C5" BorderBrush="#D4A72C" BorderThickness="1" CornerRadius="6">
+            <StackPanel>
+              <TextBlock x:Name="AzubiErgebnisText" FontSize="12" TextWrapping="Wrap"/>
+              <StackPanel x:Name="AzubiKennwortTeil" Margin="0,6,0,0">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource KleinerKnopf}" Content="&#xE711;"
+                          FontFamily="{StaticResource Symbole}" ToolTip="Kennwort ausblenden" Click="AzubiKennwortWeg_Click"/>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource KleinerKnopf}" Content="&#xE8C8;"
+                          FontFamily="{StaticResource Symbole}" ToolTip="Kennwort kopieren" Click="AzubiKennwortKopieren_Click"/>
+                  <TextBlock Text="Neues Kennwort (wird nirgends gespeichert)" FontSize="12" Foreground="{StaticResource TextGedimmt}"
+                             VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBox x:Name="AzubiKennwortText" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                         FontFamily="Consolas" FontSize="18" TextWrapping="Wrap"/>
+                <Button Content="Outlook-Mail erstellen" HorizontalAlignment="Left" Padding="12,3" Margin="0,6,0,0"
+                        Click="AzubiMail_Click"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <TextBlock x:Name="AzubiStatus" TextWrapping="Wrap" FontSize="12" Margin="0,8,0,0"/>
+        </StackPanel>
+        </ScrollViewer>
+
         <!-- ═════════ Bereich: Einstellungen ═════════ -->
         <ScrollViewer x:Name="BereichEinstellungen" MaxHeight="430" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
         <StackPanel Margin="10">
@@ -438,10 +499,28 @@
                     ToolTip="Stündlich prüfen; installiert wird nur, wenn die Leiste eingeklappt ist und keine Zeit läuft."/>
 
           <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextGedimmt}">
-            Im ausgeklappten Zustand: Strg+1 ToDo · Strg+2 KI · Strg+3 LAPS/Eingaben · Strg+4 RDP · Strg+0 Einstellungen · Esc zu
+            Im ausgeklappten Zustand: Strg+1 ToDo · Strg+2 KI · Strg+3 LAPS/Eingaben · Strg+4 RDP · Strg+5 Azubi · Strg+0 Einstellungen · Esc zu
           </TextBlock>
 
           <!-- Eigene Tastatureingaben -->
+          <TextBlock Text="Azubi-Konten" FontWeight="SemiBold" Margin="0,14,0,4"/>
+          <CheckBox x:Name="EinstAzubiAktiv" Content="Bereich „Azubi-Konten“ anzeigen" Margin="0,0,0,6" Click="EinstAzubiAktiv_Click"
+                    ToolTip="Nur an Arbeitsplätzen mit RSAT und AD-Rechten sinnvoll"/>
+          <StackPanel x:Name="EinstAzubiBereich">
+            <TextBlock Text="Domänencontroller (leer = automatisch ermitteln)"/>
+            <TextBox x:Name="EinstAzubiDc" Padding="4,3" Margin="0,2,0,6" LostFocus="EinstAzubi_LostFocus"/>
+            <TextBlock Text="Kontomuster (Semikolon-getrennt)"/>
+            <TextBox x:Name="EinstAzubiMuster" Padding="4,3" Margin="0,2,0,6" LostFocus="EinstAzubi_LostFocus"/>
+            <TextBlock Text="Kennwortlänge (16–64)"/>
+            <TextBox x:Name="EinstAzubiLaenge" Padding="4,3" Margin="0,2,0,6" Width="60" HorizontalAlignment="Left"
+                     LostFocus="EinstAzubi_LostFocus"/>
+            <TextBlock Text="Mail-Betreff"/>
+            <TextBox x:Name="EinstAzubiBetreff" Padding="4,3" Margin="0,2,0,6" LostFocus="EinstAzubi_LostFocus"/>
+            <TextBlock Text="Mail-Text – Platzhalter: {Name} {Konto} {Kennwort} {Ablauf}"/>
+            <TextBox x:Name="EinstAzubiVorlage" Padding="4,3" Margin="0,2,0,6" AcceptsReturn="True" TextWrapping="Wrap"
+                     MinHeight="90" MaxHeight="200" VerticalScrollBarVisibility="Auto" LostFocus="EinstAzubi_LostFocus"/>
+          </StackPanel>
+
           <TextBlock Text="RDP-Server" FontWeight="SemiBold" Margin="0,14,0,6"/>
           <ItemsControl x:Name="RdpEditor">
             <ItemsControl.ItemTemplate>

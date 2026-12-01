@@ -121,6 +121,14 @@ public partial class MainWindow : Window
         KiArtAnzeigen();
         EinstLapsAktiv.IsChecked = _einstellungen.LapsAktiv;
         LapsAktivAnwenden();
+        EinstAzubiAktiv.IsChecked = _einstellungen.AzubiAktiv;
+        EinstAzubiDc.Text = _einstellungen.AzubiDc ?? "";
+        EinstAzubiMuster.Text = _einstellungen.AzubiMuster;
+        EinstAzubiLaenge.Text = _einstellungen.AzubiKennwortLaenge.ToString();
+        EinstAzubiBetreff.Text = _einstellungen.AzubiMailBetreff;
+        EinstAzubiVorlage.Text = _einstellungen.AzubiMailVorlage;
+        AzubiAnwenden();
+        _azubiKennwortTimer.Tick += (_, _) => AzubiKennwortAusblenden();
         EinstAutoUpdate.IsChecked = _einstellungen.AutoUpdate;
         VersionText.Text = $"Version {Aktualisierung.AktuellText}";
 
@@ -295,6 +303,7 @@ public partial class MainWindow : Window
             case Key.D2 or Key.NumPad2: KiOeffnen(); break;
             case Key.D3 or Key.NumPad3: BereichWaehlen("Laps"); break;
             case Key.D4 or Key.NumPad4: BereichWaehlen("Rdp"); break;
+            case Key.D5 or Key.NumPad5 when _einstellungen.AzubiAktiv: BereichWaehlen("Azubi"); break;
             case Key.D0 or Key.NumPad0: BereichWaehlen("Einstellungen"); break;
             default: return;
         }
@@ -584,13 +593,17 @@ public partial class MainWindow : Window
 
     private void BereichZeigen(string bereich)
     {
-        _einstellungen.Bereich = bereich is "ToDo" or "Einstellungen" or "Rdp" ? bereich : "Laps";
+        if (bereich == "Azubi" && !_einstellungen.AzubiAktiv) bereich = "Laps";
+        _einstellungen.Bereich = bereich is "ToDo" or "Einstellungen" or "Rdp" or "Azubi" ? bereich : "Laps";
         var b = _einstellungen.Bereich;
         BereichTodo.Visibility = b == "ToDo" ? Visibility.Visible : Visibility.Collapsed;
         BereichLaps.Visibility = b == "Laps" ? Visibility.Visible : Visibility.Collapsed;
         BereichEinstellungen.Visibility = b == "Einstellungen" ? Visibility.Visible : Visibility.Collapsed;
         BereichRdp.Visibility = b == "Rdp" ? Visibility.Visible : Visibility.Collapsed;
         BtnRdp.Background = b == "Rdp" ? new SolidColorBrush(Color.FromRgb(0xDD, 0xE7, 0xF7)) : Brushes.Transparent;
+        BereichAzubi.Visibility = b == "Azubi" ? Visibility.Visible : Visibility.Collapsed;
+        BtnAzubi.Background = b == "Azubi" ? new SolidColorBrush(Color.FromRgb(0xDD, 0xE7, 0xF7)) : Brushes.Transparent;
+        if (b == "Azubi" && _azubiKonten.Count == 0 && !_azubiLaedt) _ = AzubiKontenLadenAsync();
         var aktiv = new SolidColorBrush(Color.FromRgb(0xDD, 0xE7, 0xF7));
         BtnTodo.Background = b == "ToDo" ? aktiv : Brushes.Transparent;
         BtnLaps.Background = b == "Laps" ? aktiv : Brushes.Transparent;
@@ -624,6 +637,324 @@ public partial class MainWindow : Window
     private void BtnEinstellungen_Click(object sender, RoutedEventArgs e) => BereichWaehlen("Einstellungen");
     private void BtnKi_Click(object sender, RoutedEventArgs e) => KiOeffnen();
     private void BtnRdp_Click(object sender, RoutedEventArgs e) => BereichWaehlen("Rdp");
+    private void BtnAzubi_Click(object sender, RoutedEventArgs e) => BereichWaehlen("Azubi");
+
+    // ───────────── Azubi-Konten ─────────────
+
+    private string? _azubiDc;
+    private List<AbteilungsKonto> _azubiKonten = new();
+    private bool _azubiLaedt;
+    private bool _azubiVorschauOk;
+    private AbteilungsKonto? _azubiVorschauKonto;
+    private DateTime _azubiVorschauAblauf;
+    private string? _azubiVorschauMail;
+    private string? _azubiKennwort;
+    private string? _azubiKennwortKonto;
+    private DateTime _azubiKennwortAblauf;
+    private readonly DispatcherTimer _azubiKennwortTimer = new() { Interval = TimeSpan.FromMinutes(10) };
+
+    private void AzubiAnwenden()
+    {
+        var an = _einstellungen.AzubiAktiv;
+        BtnAzubi.Visibility = an ? Visibility.Visible : Visibility.Collapsed;
+        EinstAzubiBereich.Visibility = an ? Visibility.Visible : Visibility.Collapsed;
+        if (!an && _einstellungen.Bereich == "Azubi") BereichZeigen("Laps");
+    }
+
+    private void AzubiMeldung(string text, bool fehler)
+    {
+        AzubiStatus.Text = text;
+        AzubiStatus.Foreground = fehler
+            ? new SolidColorBrush(Color.FromRgb(0xCF, 0x22, 0x2E))
+            : (Brush)FindResource("TextGedimmt");
+    }
+
+    private async Task<string> AzubiDcAsync()
+    {
+        if (_azubiDc is not null) return _azubiDc;
+        // Ein fester DC für Prüfung und Änderung – sonst könnte die Vorschau einen anderen Stand zeigen.
+        _azubiDc = string.IsNullOrWhiteSpace(_einstellungen.AzubiDc)
+            ? await AdAzubi.DomaenencontrollerFindenAsync()
+            : _einstellungen.AzubiDc.Trim();
+        return _azubiDc;
+    }
+
+    private async Task AzubiKontenLadenAsync()
+    {
+        if (_azubiLaedt) return;
+        _azubiLaedt = true;
+        AzubiMeldung("Lade Abteilungskonten aus dem AD …", fehler: false);
+        try
+        {
+            var dc = await AzubiDcAsync();
+            var gewaehlt = (AzubiKonto.SelectedItem as AbteilungsKonto)?.Sam;
+            _azubiKonten = await AdAzubi.KontenLadenAsync(dc, _einstellungen.AzubiMuster.Split(';'));
+            AzubiKonto.ItemsSource = _azubiKonten;
+            AzubiKonto.SelectedItem = _azubiKonten.FirstOrDefault(k => k.Sam == gewaehlt);
+            AzubiMeldung($"{_azubiKonten.Count} Konten geladen (DC {dc}).", fehler: false);
+        }
+        catch (Exception ex)
+        {
+            App.FehlerProtokollieren(ex);
+            AzubiMeldung(ex.Message, fehler: true);
+        }
+        finally
+        {
+            _azubiLaedt = false;
+        }
+    }
+
+    private void AzubiKontenLaden_Click(object sender, RoutedEventArgs e) => _ = AzubiKontenLadenAsync();
+
+    private async void AzubiSuche_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        try
+        {
+            AzubiMeldung("Suche im AD …", fehler: false);
+            var personen = await AdAzubi.PersonenSuchenAsync(await AzubiDcAsync(), AzubiSuche.Text);
+            AzubiPerson.ItemsSource = personen;
+            AzubiPerson.SelectedIndex = personen.Count > 0 ? 0 : -1;
+            AzubiPerson.IsDropDownOpen = personen.Count > 1;
+            AzubiMeldung(personen.Count == 0 ? "Niemand gefunden." : $"{personen.Count} Treffer.", fehler: personen.Count == 0);
+        }
+        catch (Exception ex)
+        {
+            App.FehlerProtokollieren(ex);
+            AzubiMeldung(ex.Message, fehler: true);
+        }
+    }
+
+    private void AzubiPerson_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AzubiPerson.SelectedItem is AdPerson p) AzubiMail.Text = p.Mail ?? "";
+        AzubiEingabe_Geaendert(sender, e);
+    }
+
+    /// <summary>Jede Änderung an den Eingaben macht die Vorschau ungültig.</summary>
+    private void AzubiEingabe_Geaendert(object sender, RoutedEventArgs e)
+    {
+        if (AzubiAusfuehrenKnopf is null) return; // während InitializeComponent
+        _azubiVorschauOk = false;
+        AzubiAusfuehrenKnopf.IsEnabled = false;
+        AzubiVorschauKasten.Visibility = Visibility.Collapsed;
+    }
+
+    private async void AzubiVorschau_Click(object sender, RoutedEventArgs e)
+    {
+        AzubiEingabe_Geaendert(sender, e);
+        var fehler = new List<string>();
+
+        if (AzubiKonto.SelectedItem is not AbteilungsKonto gewaehlt) fehler.Add("Kein Abteilungskonto gewählt.");
+        var mail = AzubiMail.Text.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(mail, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+            fehler.Add("Keine gültige E-Mail-Adresse.");
+        DateTime ablauf = default;
+        if (AzubiDatum.SelectedDate is not DateTime datum) fehler.Add("Kein Stopdatum gewählt.");
+        else if (!TimeSpan.TryParseExact(AzubiUhrzeit.Text.Trim(), @"hh\:mm", null, out var zeit))
+            fehler.Add("Uhrzeit bitte als HH:mm, z. B. 23:59.");
+        else
+        {
+            ablauf = datum.Date + zeit;
+            if (ablauf <= DateTime.Now) fehler.Add("Das Stopdatum liegt in der Vergangenheit.");
+        }
+
+        if (fehler.Count > 0)
+        {
+            AzubiMeldung(string.Join("\n", fehler), fehler: true);
+            return;
+        }
+
+        try
+        {
+            // Konto frisch vom (festen) DC lesen – existiert es noch, wie ist der aktuelle Stand?
+            var dc = await AzubiDcAsync();
+            var sam = ((AbteilungsKonto)AzubiKonto.SelectedItem!).Sam;
+            var aktuell = (await AdAzubi.KontenLadenAsync(dc, new[] { sam })).FirstOrDefault(k =>
+                k.Sam.Equals(sam, StringComparison.OrdinalIgnoreCase));
+            if (aktuell is null)
+            {
+                AzubiMeldung($"Konto {sam} wurde im AD nicht gefunden.", fehler: true);
+                return;
+            }
+
+            var person = AzubiPerson.SelectedItem as AdPerson;
+            var status = !aktuell.Aktiv ? "DEAKTIVIERT – wird NICHT aktiviert!"
+                : aktuell.Gesperrt ? "aktiv, aber GESPERRT – wird NICHT entsperrt!"
+                : "aktiv";
+            AzubiVorschauText.Text =
+                $"Domänencontroller: {dc}\n" +
+                $"Zeitzone:          {TimeZoneInfo.Local.DisplayName}\n" +
+                $"Konto:             {aktuell.Sam} ({aktuell.Name})\n" +
+                $"Status:            {status}\n" +
+                $"Ablauf bisher:     {(aktuell.Ablauf is DateTime a ? a.ToString("dd.MM.yyyy HH:mm") : "keins")}\n" +
+                $"Ablauf neu:        {ablauf:dd.MM.yyyy HH:mm}\n" +
+                $"Kennwort:          wird neu gesetzt ({KennwortLaenge()} Zeichen)\n" +
+                $"Nächste Anmeldung: „Kennwort ändern“ wird deaktiviert\n" +
+                $"Mail an:           {(person is null ? "" : person.Name + " ")}<{mail}> (nur Entwurf)";
+            AzubiVorschauKasten.Visibility = Visibility.Visible;
+
+            _azubiVorschauKonto = aktuell;
+            _azubiVorschauAblauf = ablauf;
+            _azubiVorschauMail = mail;
+            _azubiVorschauOk = true;
+            AzubiAusfuehrenKnopf.IsEnabled = true;
+            AzubiMeldung(aktuell.Aktiv && !aktuell.Gesperrt
+                ? "Vorschau geprüft – noch nichts geändert."
+                : "Achtung: Konto ist deaktiviert oder gesperrt (siehe Vorschau). Noch nichts geändert.", fehler: !aktuell.Aktiv || aktuell.Gesperrt);
+        }
+        catch (Exception ex)
+        {
+            App.FehlerProtokollieren(ex);
+            AzubiMeldung(ex.Message, fehler: true);
+        }
+    }
+
+    private int KennwortLaenge() => Math.Clamp(_einstellungen.AzubiKennwortLaenge, 16, 64);
+
+    private async void AzubiAusfuehren_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_azubiVorschauOk || _azubiVorschauKonto is not AbteilungsKonto konto || _azubiDc is not string dc) return;
+
+        var frage = $"Jetzt im AD ändern?\n\nKonto: {konto.Sam}\n" +
+                    $"• Kennwort wird zurückgesetzt\n• „Kennwort bei nächster Anmeldung ändern“ aus\n" +
+                    $"• Konto läuft ab am {_azubiVorschauAblauf:dd.MM.yyyy HH:mm}\n\nDomänencontroller: {dc}";
+        if (MessageBox.Show(this, frage, "Azubi-Konto ändern", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            AzubiMeldung("Abgebrochen – nichts geändert.", fehler: false);
+            return;
+        }
+
+        AzubiAusfuehrenKnopf.IsEnabled = false;
+        _azubiVorschauOk = false; // keine Doppelausführung
+        AzubiMeldung($"Ändere {konto.Sam} …", fehler: false);
+
+        var kennwort = AdAzubi.KennwortErzeugen(KennwortLaenge());
+        try
+        {
+            var r = await AdAzubi.AusfuehrenAsync(dc, konto.Sam, kennwort, _azubiVorschauAblauf);
+            string Zeichen(bool ok) => ok ? "✓" : "✗";
+            var text = $"{konto.Sam}:\n" +
+                       $"{Zeichen(r.Kennwort)} Kennwort zurückgesetzt\n" +
+                       $"{Zeichen(r.Anmeldung)} „Kennwort bei nächster Anmeldung ändern“ aus\n" +
+                       $"{Zeichen(r.Ablauf)} Stopdatum {_azubiVorschauAblauf:dd.MM.yyyy HH:mm}";
+            if (r.Fehler.Count > 0) text += "\n\n" + string.Join("\n", r.Fehler);
+            if (!r.Vollstaendig) text += "\n\nBITTE MANUELL NACHARBEITEN (Active Directory-Benutzer und -Computer).";
+            AzubiErgebnisText.Text = text;
+            AzubiErgebnisKasten.Visibility = Visibility.Visible;
+
+            if (r.Kennwort)
+            {
+                // Das Kennwort ist gesetzt – es darf nicht verloren gehen, auch wenn ein anderer Schritt scheiterte.
+                _azubiKennwort = kennwort;
+                _azubiKennwortKonto = konto.Sam;
+                _azubiKennwortAblauf = _azubiVorschauAblauf;
+                AzubiKennwortText.Text = kennwort;
+                AzubiKennwortTeil.Visibility = Visibility.Visible;
+                _azubiKennwortTimer.Stop();
+                _azubiKennwortTimer.Start();
+            }
+            else
+            {
+                AzubiKennwortTeil.Visibility = Visibility.Collapsed;
+            }
+            AzubiMeldung(r.Vollstaendig ? "Fertig. Kennwort wird nach 10 Minuten ausgeblendet." : "Nur teilweise ausgeführt – siehe oben.",
+                fehler: !r.Vollstaendig);
+            _ = AzubiKontenLadenAsync();
+        }
+        catch (Exception ex)
+        {
+            // Unklar, ob etwas geändert wurde: Kennwort trotzdem zeigen, damit es nicht verloren ist.
+            App.FehlerProtokollieren(ex);
+            _azubiKennwort = kennwort;
+            _azubiKennwortKonto = konto.Sam;
+            _azubiKennwortAblauf = _azubiVorschauAblauf;
+            AzubiKennwortText.Text = kennwort;
+            AzubiErgebnisText.Text = $"{konto.Sam}: Ausführung abgebrochen – Zustand unklar!\n{ex.Message}\n\n" +
+                                     "Das unten angezeigte Kennwort wurde evtl. schon gesetzt. Bitte im AD prüfen.";
+            AzubiKennwortTeil.Visibility = Visibility.Visible;
+            AzubiErgebnisKasten.Visibility = Visibility.Visible;
+            AzubiMeldung(ex.Message, fehler: true);
+        }
+    }
+
+    private void AzubiKennwortAusblenden()
+    {
+        _azubiKennwortTimer.Stop();
+        _azubiKennwort = null;
+        AzubiKennwortText.Text = "";
+        AzubiKennwortTeil.Visibility = Visibility.Collapsed;
+    }
+
+    private void AzubiKennwortWeg_Click(object sender, RoutedEventArgs e) => AzubiKennwortAusblenden();
+
+    private void AzubiKennwortKopieren_Click(object sender, RoutedEventArgs e)
+    {
+        if (_azubiKennwort is null) return;
+        try
+        {
+            SichereZwischenablage.Kopieren(_azubiKennwort, _einstellungen.ZwischenablageLeerenNachSekunden);
+            AzubiMeldung("Kennwort kopiert.", fehler: false);
+        }
+        catch (Exception ex)
+        {
+            App.FehlerProtokollieren(ex);
+        }
+    }
+
+    private void AzubiMail_Click(object sender, RoutedEventArgs e)
+    {
+        if (_azubiKennwort is null || _azubiKennwortKonto is null || _azubiVorschauMail is null) return;
+        var person = AzubiPerson.SelectedItem as AdPerson;
+        var name = person?.Vorname ?? person?.Name ?? "";
+        var betreff = Mail.Fuellen(_einstellungen.AzubiMailBetreff, name, _azubiKennwortKonto, "", _azubiKennwortAblauf);
+        var text = Mail.Fuellen(_einstellungen.AzubiMailVorlage, name, _azubiKennwortKonto, _azubiKennwort, _azubiKennwortAblauf);
+        try
+        {
+            if (Mail.OutlookEntwurf(_azubiVorschauMail, betreff, text))
+            {
+                AzubiMeldung("Outlook-Entwurf geöffnet – bitte prüfen und selbst senden.", fehler: false);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            App.FehlerProtokollieren(ex);
+        }
+        // Ohne Outlook: Standard-Mailprogramm, aber OHNE Kennwort (mailto-Links landen u. U. in Verläufen/Protokollen).
+        var ohne = Mail.Fuellen(_einstellungen.AzubiMailVorlage, name, _azubiKennwortKonto, "(wird dir persönlich mitgeteilt)",
+            _azubiKennwortAblauf);
+        Mail.MailtoOeffnen(_azubiVorschauMail, betreff, ohne);
+        AzubiMeldung("Outlook nicht verfügbar – Mail ohne Kennwort im Standard-Mailprogramm geöffnet. Kennwort bitte persönlich weitergeben.",
+            fehler: true);
+    }
+
+    private void EinstAzubiAktiv_Click(object sender, RoutedEventArgs e)
+    {
+        _einstellungen.AzubiAktiv = EinstAzubiAktiv.IsChecked == true;
+        Speicher.SpeichereEinstellungen(_einstellungen);
+        AzubiAnwenden();
+    }
+
+    private void EinstAzubi_LostFocus(object sender, RoutedEventArgs e)
+    {
+        var dc = EinstAzubiDc.Text.Trim();
+        if (dc != (_einstellungen.AzubiDc ?? ""))
+        {
+            _einstellungen.AzubiDc = dc.Length == 0 ? null : dc;
+            _azubiDc = null; // beim nächsten Mal neu bestimmen
+            _azubiKonten.Clear();
+        }
+        if (EinstAzubiMuster.Text.Trim().Length > 0) _einstellungen.AzubiMuster = EinstAzubiMuster.Text.Trim();
+        if (int.TryParse(EinstAzubiLaenge.Text.Trim(), out var laenge))
+            _einstellungen.AzubiKennwortLaenge = Math.Clamp(laenge, 16, 64);
+        EinstAzubiLaenge.Text = _einstellungen.AzubiKennwortLaenge.ToString();
+        _einstellungen.AzubiMailBetreff = EinstAzubiBetreff.Text;
+        _einstellungen.AzubiMailVorlage = EinstAzubiVorlage.Text;
+        Speicher.SpeichereEinstellungen(_einstellungen);
+    }
 
     // ───────────── RDP ─────────────
 
